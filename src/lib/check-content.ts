@@ -16,7 +16,14 @@ const checkSchema = z.object({
     submit: s,
     reading: s,
     translated: s,
-    errors: z.object({ empty: s, too_long: s, unavailable: s, not_configured: s }),
+    errors: z.object({
+      empty: s,
+      too_long: s,
+      unavailable: s,
+      not_configured: s,
+      voice_unsupported: s,
+      voice_denied: s,
+    }),
     useQuestions: s,
     pii: z.object({
       title: s,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Keyboard, ListChecks, Loader2, RotateCcw, ShieldCheck, Sparkles, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { schemes } from "@/data/schemes";
@@ -9,6 +9,7 @@ import { recommend } from "@/lib/eligibility/recommend";
 import { understandAction } from "@/lib/extract/actions";
 import { MAX_INPUT_CHARS } from "@/lib/extract/limits";
 import { redactIdentifiers, type PiiKind } from "@/lib/extract/redact";
+import { isVoiceHotkey, useVoiceTyping } from "@/lib/voice/useVoiceTyping";
 import type { CheckContent } from "@/lib/check-content";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import type { LocalizedString } from "@/lib/i18n/types";
@@ -45,6 +46,9 @@ export function CheckView({ content, saved, notice, owner }: CheckViewProps) {
   const [asked, setAsked] = useState<ProfileField[]>([]);
   const [text, setText] = useState("");
   const [piiFound, setPiiFound] = useState<PiiKind[]>([]);
+  const textRef = useRef(text);
+  textRef.current = text;
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [error, setError] = useState<ReadError | null>(null);
   const [translation, setTranslation] = useState("");
   const [queue, setQueue] = useState<DialogItem[]>([]);
@@ -82,7 +86,41 @@ export function CheckView({ content, saved, notice, owner }: CheckViewProps) {
     else setQueue((q) => q.slice(1));
   };
 
+  // Hide ID numbers the moment they appear (typed or spoken); they never leave the browser.
+  const updateText = (raw: string) => {
+    const { text: clean, found } = redactIdentifiers(raw);
+    setText(clean.slice(0, MAX_INPUT_CHARS));
+    if (found.length) setPiiFound((prev) => [...new Set([...prev, ...found])]);
+  };
+
+  // Voice typing: Option+V (Mac) / Alt+V starts and stops it; Esc stops it.
+  const voice = useVoiceTyping({
+    lang,
+    getBaseText: () => textRef.current,
+    onText: updateText,
+    onError: (voiceError) => setError(voiceError),
+  });
+  const { listening, toggle: toggleVoice, stop: stopVoice } = voice;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (isVoiceHotkey(event)) {
+        event.preventDefault();
+        if (reading) return;
+        setMode("text");
+        setError(null);
+        toggleVoice();
+        requestAnimationFrame(() => textareaRef.current?.focus());
+      } else if (event.key === "Escape" && listening) {
+        stopVoice();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [listening, reading, toggleVoice, stopVoice]);
+
   const submitText = () => {
+    stopVoice();
     setError(null);
     const value = text.trim();
     if (!value) return setError("empty");
@@ -188,16 +226,16 @@ export function CheckView({ content, saved, notice, owner }: CheckViewProps) {
                   id="describe"
                   value={text}
                   maxLength={MAX_INPUT_CHARS}
-                  onChange={(event) => {
-                    // Hide ID numbers the moment they're typed; they never leave the browser.
-                    const { text: clean, found } = redactIdentifiers(event.target.value);
-                    setText(clean);
-                    if (found.length) setPiiFound((prev) => [...new Set([...prev, ...found])]);
-                  }}
+                  ref={textareaRef}
+                  onChange={(event) => updateText(event.target.value)}
+                  aria-busy={listening}
                   placeholder={t(content.text.placeholder)}
                   rows={5}
                   disabled={reading}
-                  className="block w-full resize-none rounded-xl border bg-background px-3 py-2.5 text-base leading-relaxed placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
+                  className={cn(
+                    "block w-full resize-none rounded-xl border bg-background px-3 py-2.5 text-base leading-relaxed placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70",
+                    listening && "border-primary ring-2 ring-primary/60 focus-visible:ring-primary/60",
+                  )}
                   aria-describedby="describe-help describe-count"
                 />
                 <div className="flex items-start justify-between gap-3 text-sm text-muted-foreground">

@@ -72,6 +72,14 @@
       "not_configured": {
         "te": "ఈ డెమోలో వాక్యం చదివే సౌకర్యం ఆన్ చేయలేదు. ప్రశ్నలతో కొనసాగండి.",
         "en": "Reading free text isn't switched on in this demo. Please continue with questions."
+      },
+      "voice_unsupported": {
+        "te": "ఈ బ్రౌజర్‌లో వాయిస్ టైపింగ్ పనిచేయదు. Chrome లేదా Edge వాడండి.",
+        "en": "Voice typing isn't available in this browser. Try Chrome or Edge."
+      },
+      "voice_denied": {
+        "te": "మైక్రోఫోన్ అనుమతి లేదు. వాయిస్ టైపింగ్ కోసం బ్రౌజర్‌లో మైక్రోఫోన్‌ను అనుమతించండి.",
+        "en": "Microphone access is blocked. Allow the microphone in your browser to use voice typing."
       }
     },
     "useQuestions": {
